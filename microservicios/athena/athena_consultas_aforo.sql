@@ -2,7 +2,7 @@
 -- QOSQOPASS & TOURS (COSITUC) - AMAZON ATHENA ANALYTICS
 -- =============================================================================
 -- Permite consultar datos serverless sobre los archivos JSON almacenados en Amazon S3.
--- Reemplazar 'cosituc-tickets-reservas' por el nombre de tu bucket de S3 si difiere.
+-- Reemplazar 'cosituc-tickets-reservas-381492264368' por el nombre de tu bucket de S3 si difiere.
 -- =============================================================================
 
 -- 1. Crear la base de datos analítica en Athena
@@ -25,7 +25,7 @@ ROW FORMAT SERDE 'org.openx.data.jsonserde.JsonSerDe'
 WITH SERDEPROPERTIES (
     'ignore.malformed.json' = 'true'
 )
-LOCATION 's3://cosituc-tickets-reservas/reservas/';
+LOCATION 's3://cosituc-tickets-reservas-381492264368/reservas/';
 
 -- =============================================================================
 -- CONSULTAS ANALÍTICAS PARA DEMOSTRACIÓN EN CLASE (EVIDENCIA)

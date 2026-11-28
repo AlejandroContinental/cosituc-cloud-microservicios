@@ -114,7 +114,7 @@ services:
       - AWS_REGION=us-east-1
       - AWS_SHARED_CREDENTIALS_FILE=/root/.aws/credentials
       - AWS_CONFIG_FILE=/root/.aws/config
-      - S3_BUCKET_NAME=cosituc-tickets-reservas
+      - S3_BUCKET_NAME=cosituc-tickets-reservas-381492264368
     volumes:
       - ${HOME}/.aws:/root/.aws:ro
     depends_on:
