@@ -1,14 +1,55 @@
 const express = require('express');
+const { CloudWatchLogsClient, PutLogEventsCommand } = require('@aws-sdk/client-cloudwatch-logs');
 const pool = require('./db');
 
 const app = express();
+
+// Cliente AWS CloudWatch Logs (lee credenciales de ~/.aws en el contenedor o variables)
+const cloudWatchLogs = new CloudWatchLogsClient({
+    region: process.env.AWS_REGION || 'us-east-1'
+});
+
+// Middleware de observabilidad con AWS CloudWatch Logs
+app.use((req, res, next) => {
+    const startTime = Date.now();
+
+    res.on('finish', () => {
+        const logGroupName = process.env.CLOUDWATCH_LOG_GROUP;
+        const logStreamName = process.env.CLOUDWATCH_LOG_STREAM;
+
+        if (!logGroupName || !logStreamName) return;
+
+        const logEvent = {
+            timestamp: Date.now(),
+            message: JSON.stringify({
+                timestamp: new Date().toISOString(),
+                service: 'garita',
+                method: req.method,
+                path: req.originalUrl,
+                statusCode: res.statusCode,
+                durationMs: Date.now() - startTime
+            })
+        };
+
+        cloudWatchLogs.send(new PutLogEventsCommand({
+            logGroupName,
+            logStreamName,
+            logEvents: [logEvent]
+        })).catch(error => {
+            console.error('Error enviando registro a CloudWatch:', error.message);
+        });
+    });
+
+    next();
+});
+
 app.use(express.json());
 
 const RESERVAS_URL = process.env.RESERVAS_SERVICE_URL || process.env.RESERVAS_API_URL || 'http://localhost:3003';
 
 // Healthcheck
 app.get('/health', (req, res) => {
-    res.json({ estado: 'ok', servicio: 'garita' });
+    res.json({ estado: 'ok', servicio: 'garita', cloudwatch: 'activo' });
 });
 
 // GET - Listar todos los accesos registrados en garitas
@@ -60,7 +101,6 @@ app.post('/garita/validar', async (req, res) => {
         // 1. Comunicación inter-servicio: Verificar validez con el microservicio de Reservas
         let reservaData = null;
         try {
-            // Intentamos buscar por endpoint QR o por ID
             let reservaRes = await fetch(`${RESERVAS_URL}/reservas/qr/${encodeURIComponent(codigo_qr)}`);
             if (reservaRes.status === 404) {
                 reservaRes = await fetch(`${RESERVAS_URL}/reservas/${encodeURIComponent(codigo_qr)}`);
@@ -77,7 +117,6 @@ app.post('/garita/validar', async (req, res) => {
                 return res.status(reservaRes.status).json({ error: 'Error al consultar servicio de reservas' });
             }
         } catch (fetchErr) {
-            // Modo de resiliencia de garita: Si reservas no responde, reportamos 503
             return res.status(503).json({ error: 'Servicio de reservas no disponible temporalmente para validación' });
         }
 
@@ -102,7 +141,6 @@ app.post('/garita/validar', async (req, res) => {
         );
 
         if (duplicateCheck.rowCount > 0) {
-            // Registrar intento denegado
             await pool.query(
                 `INSERT INTO accesos_garita (codigo_qr, reserva_id, sitio_arqueologico, controlador_id, cantidad_personas, estado_acceso, observacion)
                  VALUES ($1, $2, $3, $4, $5, 'DENEGADO_DUPLICADO', 'Intento de reingreso no permitido en el mismo atractivo')`,
@@ -137,4 +175,3 @@ app.post('/garita/validar', async (req, res) => {
 });
 
 module.exports = app;
-
